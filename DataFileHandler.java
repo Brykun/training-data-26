@@ -16,7 +16,7 @@ public class DataFileHandler {
      * @return Масив об'єктів YearMonth.
      */
     public static YearMonth[] loadArrayFromFile(String filePath) {
-        YearMonth[] temporaryArray = new YearMonth[1000];
+        YearMonth[] temporaryArray = new YearMonth[100000];
         int currentIndex = 0;
 
         try (BufferedReader fileReader = new BufferedReader(new FileReader(filePath))) {

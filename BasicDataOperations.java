@@ -4,7 +4,7 @@ import java.time.YearMonth;
 public class BasicDataOperations {
     static final String PATH_TO_DATA_FILE = "list/YearMonth.data";
     static final String SORTED_FILE_PREFIX = "list/YearMonth.sorted";
-
+    static final String SELECTION_FILE_PREFIX = "list/YearMonth.selection";
     public static void main(String[] args) {
         if (args.length != 2 && args.length != 3) {
             System.err.println("Використання: java BasicDataOperations <значення> <рік> [файл-даних]");

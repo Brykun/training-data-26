@@ -229,74 +229,103 @@ public class BasicDataOperationsUsingList {
 
     // BEGIN CONDITION
     /** вибірка даних; sorted=true лише для даних, упорядкованих за зростанням. */
-    public int analyzeCondition(YearMonth[] values, boolean sorted, int year) {
-        YearMonth.of(year, 1);
+        public int analyzeCondition(YearMonth[] values, boolean sorted, int year) {
+        YearMonth lower = YearMonth.of(year, 1);
+        YearMonth upper = YearMonth.of(year, 12);
         String conditionDescription = "значення за " + year + " рік";
         String phase = sorted ? "після сортування" : "до сортування";
         System.out.println("Масив: вибірка даних " + phase + ". Умова: " + conditionDescription);
-        // назву операції будуємо до заміру, щоб склеювання рядка не потрапило у вимір
         String operationName = "вибірка даних: масив YearMonth[], " + phase + ", умова: " + conditionDescription;
+
         long timeStart = System.nanoTime();
-        YearMonth[] matches = new YearMonth[values.length];
+        YearMonth[] matches;
         int count = 0;
         int inspected = 0;
-        if (!sorted) {
-            // Невпорядковані дані: перевіряємо кожне входження.
+
+        int lowerIndex = sorted ? Arrays.binarySearch(values, lower) : -1;
+        int upperIndex = sorted ? Arrays.binarySearch(values, upper) : -1;
+        boolean binaryUsed = sorted && lowerIndex >= 0 && upperIndex >= 0;
+
+        if (binaryUsed) {
+            int from = lowerIndex;
+            while (from > 0 && values[from - 1].compareTo(lower) == 0) from--;
+
+            int to = upperIndex + 1;
+            while (to < values.length && values[to].compareTo(upper) == 0) to++;
+
+            matches = Arrays.copyOfRange(values, from, to);
+            count = matches.length;
+        } else {
+            matches = new YearMonth[values.length];
             for (YearMonth value : values) {
                 inspected++;
-                if (value.getYear() == year) matches[count++] = value;
-            }
-        } else {
-            // Після сортування припиняємо обхід, коли рік перевищує заданий.
-            for (int i = 0; i < values.length; i++) {
-                YearMonth value = values[i];
-                inspected++;
-                if (value.getYear() > year) break;
+                if (sorted && value.getYear() > year) break;
                 if (value.getYear() == year) matches[count++] = value;
             }
         }
+
         PerformanceTracker.displayOperationTime(timeStart, operationName);
-        // Друк результатів не входить у виміряний час пошуку.
-        System.out.println("Переглянуто елементів: " + inspected);
-        for (int i = 0; i < count; i++) System.out.println(matches[i]);
+
+        if (binaryUsed) {
+            System.out.println("Межі вибірки знайдено методом Arrays.binarySearch()");
+        } else {
+            System.out.println("Переглянуто елементів: " + inspected);
+        }
+
+        DataFileHandler.writeArrayToFile(Arrays.copyOf(matches, count),
+                BasicDataOperations.SELECTION_FILE_PREFIX + ".array." + (sorted ? "after" : "before") + ".data");
+
         System.out.println("У масиві знайдено " + count + " входжень (повтори враховано). Умова: " + conditionDescription + ".");
         return count;
     }
 
     /** вибірка даних; sorted=true лише для даних, упорядкованих за зростанням. */
-    public int analyzeCondition(List<YearMonth> values, boolean sorted, int year) {
-        YearMonth.of(year, 1);
+       public int analyzeCondition(List<YearMonth> values, boolean sorted, int year) {
+        YearMonth lower = YearMonth.of(year, 1);
+        YearMonth upper = YearMonth.of(year, 12);
         String conditionDescription = "значення за " + year + " рік";
         String phase = sorted ? "після сортування" : "до сортування";
         System.out.println("List: вибірка даних " + phase + ". Умова: " + conditionDescription);
-        // назву операції будуємо до заміру, щоб склеювання рядка не потрапило у вимір
         String operationName = "вибірка даних: ArrayList<YearMonth>, " + phase + ", умова: " + conditionDescription;
+
         long timeStart = System.nanoTime();
-        YearMonth[] matches = new YearMonth[values.size()];
-        int count = 0;
+        List<YearMonth> matches;
         int inspected = 0;
-        if (!sorted) {
-            // Невпорядковані дані: перевіряємо кожне входження.
+
+        int lowerIndex = sorted ? Collections.binarySearch(values, lower) : -1;
+        int upperIndex = sorted ? Collections.binarySearch(values, upper) : -1;
+        boolean binaryUsed = sorted && lowerIndex >= 0 && upperIndex >= 0;
+
+        if (binaryUsed) {
+            int from = lowerIndex;
+            while (from > 0 && values.get(from - 1).compareTo(lower) == 0) from--;
+
+            int to = upperIndex + 1;
+            while (to < values.size() && values.get(to).compareTo(upper) == 0) to++;
+
+            matches = new ArrayList<>(values.subList(from, to));
+        } else {
+            matches = new ArrayList<>();
             for (YearMonth value : values) {
                 inspected++;
-                if (value.getYear() == year) matches[count++] = value;
-            }
-        } else {
-            // Після сортування обходимо список від початку до межі року.
-            java.util.ListIterator<YearMonth> cursor = values.listIterator();
-            while (cursor.hasNext()) {
-                YearMonth value = cursor.next();
-                inspected++;
-                if (value.getYear() > year) break;
-                if (value.getYear() == year) matches[count++] = value;
+                if (sorted && value.getYear() > year) break;
+                if (value.getYear() == year) matches.add(value);
             }
         }
+
         PerformanceTracker.displayOperationTime(timeStart, operationName);
-        // Друк результатів не входить у виміряний час пошуку.
-        System.out.println("Переглянуто елементів: " + inspected);
-        for (int i = 0; i < count; i++) System.out.println(matches[i]);
-        System.out.println("У List знайдено " + count + " входжень (повтори враховано). Умова: " + conditionDescription + ".");
-        return count;
+
+        if (binaryUsed) {
+            System.out.println("Межі вибірки знайдено методом Collections.binarySearch()");
+        } else {
+            System.out.println("Переглянуто елементів: " + inspected);
+        }
+
+        DataFileHandler.writeArrayToFile(matches.toArray(new YearMonth[0]),
+                BasicDataOperations.SELECTION_FILE_PREFIX + ".list." + (sorted ? "after" : "before") + ".data");
+
+        System.out.println("У List знайдено " + matches.size() + " входжень (повтори враховано). Умова: " + conditionDescription + ".");
+        return matches.size();
     }
     // END CONDITION
 }

@@ -1,18 +1,22 @@
 import java.time.YearMonth;
 import java.util.Queue;
 import java.util.Arrays;
-import java.util.Collections;
 import java.util.PriorityQueue;
 
 /**
- * Клас BasicDataOperationsUsingQueue реалізує роботу з колекціями типу Queue для YearMonth.
+ * Клас BasicDataOperationsUsingQueue реалізує роботу з колекціями типу Queue
+ * для YearMonth.
  *
- * <p>Основні функції класу:</p>
+ * <p>
+ * Основні функції класу:
+ * </p>
  * <ul>
- *   <li>{@link #runDataProcessing()} - Запускає комплекс операцій з даними.</li>
- *   <li>{@link #findInQueue()} - Пошук значення в черзі YearMonth.</li>
- *   <li>{@link #locateMinMaxInQueue()} - Знаходить граничні значення в черзі.</li>
- *   <li>{@link #performQueueOperations()} - Виконує операції peek і poll з чергою.</li>
+ * <li>{@link #runDataProcessing()} - Запускає комплекс операцій з даними.</li>
+ * <li>{@link #findInQueue()} - Пошук значення в черзі YearMonth.</li>
+ * <li>{@link #locateMinMaxInQueue()} - Знаходить граничні значення в
+ * черзі.</li>
+ * <li>{@link #performQueueOperations()} - Виконує операції peek і poll з
+ * чергою.</li>
  * </ul>
  *
  */
@@ -24,7 +28,7 @@ public class BasicDataOperationsUsingQueue {
      * Конструктор, який iнiцiалiзує об'єкт з готовими даними.
      *
      * @param valueToSearch Значення для пошуку
-     * @param valueArray Масив YearMonth
+     * @param valueArray    Масив YearMonth
      */
     BasicDataOperationsUsingQueue(YearMonth valueToSearch, YearMonth[] valueArray) {
         this.valueToSearch = valueToSearch;
@@ -43,11 +47,13 @@ public class BasicDataOperationsUsingQueue {
 
         // зберігаємо до файлу відсортовані значення з PriorityQueue (з повторами);
         // порядок обходу черги не є відсортованим, тому сортуємо копію її вмісту
-        YearMonth[] sortedQueueValues = valueQueue.toArray(new YearMonth[0]);
-        Arrays.sort(sortedQueueValues);
+        YearMonth[] sortedQueueValues = valueQueue.stream()
+                .sorted()
+                .toArray(YearMonth[]::new);
         DataFileHandler.writeArrayToFile(sortedQueueValues, BasicDataOperations.SORTED_FILE_PREFIX + ".queue.data");
 
-        // Вилучення виконуємо після пошуку і запису файлу, щоб вони працювали з повним складом черги.
+        // Вилучення виконуємо після пошуку і запису файлу, щоб вони працювали з повним
+        // складом черги.
         performQueueOperations();
     }
 
@@ -60,11 +66,16 @@ public class BasicDataOperationsUsingQueue {
         // вимірюємо час пошуку в черзі
         long timeStart = System.nanoTime();
 
-        // PriorityQueue зберігає елементи як бінарну купу в масиві: кожен батьківський елемент
+        // PriorityQueue зберігає елементи як бінарну купу в масиві: кожен батьківський
+        // елемент
         // не більший за своїх нащадків, але між «сусідніми» гілками порядку немає.
-        // Тому бінарний пошук неможливий, і contains() перебирає внутрішній масив від початку
-        // й порівнює кожен елемент через equals(), доки не знайде збіг. Це лінійний пошук, O(n).
-        boolean elementExists = this.valueQueue.contains(valueToSearch);
+        // Тому бінарний пошук неможливий, і contains() перебирає внутрішній масив від
+        // початку
+        // й порівнює кожен елемент через equals(), доки не знайде збіг. Це лінійний
+        // пошук, O(n).
+        // anyMatch() виконує лінійний пошук до першого збігу.
+        boolean elementExists = valueQueue.stream()
+                .anyMatch(value -> value.equals(valueToSearch));
 
         PerformanceTracker.displayOperationTime(timeStart, operationName);
 
@@ -87,15 +98,17 @@ public class BasicDataOperationsUsingQueue {
         // відстежуємо час пошуку граничних значень
         long timeStart = System.nanoTime();
 
-        // Collections.min() і Collections.max() обходять усі елементи черги ітератором
-        // і порівнюють їх через compareTo(), тому кожен виклик займає O(n).
-        // Найменший елемент купи завжди лежить у її корені, тож його можна було б отримати
-        // через peek() за O(1). Найбільший може бути в будь-якому листку купи, тому
-        // для максимуму без повного перегляду не обійтися.
-        YearMonth minValue = Collections.min(valueQueue);
-        YearMonth maxValue = Collections.max(valueQueue);
+        // min() і max() визначають граничні значення потоку.
+        YearMonth minValue = valueQueue.stream()
+                .min(YearMonth::compareTo)
+                .orElseThrow();
 
-        PerformanceTracker.displayOperationTime(timeStart, "визначення мiнiмальної i максимальної дати в PriorityQueue<YearMonth>");
+        YearMonth maxValue = valueQueue.stream()
+                .max(YearMonth::compareTo)
+                .orElseThrow();
+
+        PerformanceTracker.displayOperationTime(timeStart,
+                "визначення мiнiмальної i максимальної дати в PriorityQueue<YearMonth>");
 
         System.out.println("Найменше значення в Queue: " + minValue);
         System.out.println("Найбільше значення в Queue: " + maxValue);
@@ -114,8 +127,10 @@ public class BasicDataOperationsUsingQueue {
         YearMonth headElement = valueQueue.peek();
         System.out.println("Головний елемент черги (peek): " + headElement);
 
-        // poll() видаляє корінь: на його місце стає останній елемент купи і «просідає» вниз,
-        // доки не відновиться порядок купи; O(log n). Новим коренем стає наступна найменша дата.
+        // poll() видаляє корінь: на його місце стає останній елемент купи і «просідає»
+        // вниз,
+        // доки не відновиться порядок купи; O(log n). Новим коренем стає наступна
+        // найменша дата.
         headElement = valueQueue.poll();
         System.out.println("Видалений елемент черги (poll): " + headElement);
 

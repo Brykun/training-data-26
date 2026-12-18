@@ -1,18 +1,22 @@
 import java.time.YearMonth;
 import java.util.Arrays;
-import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.Set;
 
 /**
- * Клас BasicDataOperationsUsingSet реалізує операції з множиною LinkedHashSet для YearMonth.
+ * Клас BasicDataOperationsUsingSet реалізує операції з множиною LinkedHashSet
+ * для YearMonth.
  *
- * <p>Методи класу:</p>
+ * <p>
+ * Методи класу:
+ * </p>
  * <ul>
- *   <li>{@link #executeDataAnalysis()} - Запускає аналіз даних.</li>
- *   <li>{@link #findInSet()} - Пошук значення в множині YearMonth.</li>
- *   <li>{@link #locateMinMaxInSet()} - Знаходить мінімальне і максимальне значення в множині.</li>
- *   <li>{@link #analyzeDuplicates()} - Порівнює кількість вхідних значень і елементів множини.</li>
+ * <li>{@link #executeDataAnalysis()} - Запускає аналіз даних.</li>
+ * <li>{@link #findInSet()} - Пошук значення в множині YearMonth.</li>
+ * <li>{@link #locateMinMaxInSet()} - Знаходить мінімальне і максимальне
+ * значення в множині.</li>
+ * <li>{@link #analyzeDuplicates()} - Порівнює кількість вхідних значень і
+ * елементів множини.</li>
  * </ul>
  */
 public class BasicDataOperationsUsingSet {
@@ -24,7 +28,7 @@ public class BasicDataOperationsUsingSet {
      * Конструктор, який iнiцiалiзує об'єкт з готовими даними.
      *
      * @param valueToSearch Значення для пошуку
-     * @param valueArray Масив YearMonth
+     * @param valueArray    Масив YearMonth
      */
     BasicDataOperationsUsingSet(YearMonth valueToSearch, YearMonth[] valueArray) {
         this.valueToSearch = valueToSearch;
@@ -35,16 +39,19 @@ public class BasicDataOperationsUsingSet {
     /**
      * Запускає комплексний аналіз даних з використанням множини LinkedHashSet.
      *
-     * Метод виконує пошук, визначення граничних значень і аналіз повторів у множині YearMonth.
+     * Метод виконує пошук, визначення граничних значень і аналіз повторів у множині
+     * YearMonth.
      */
     public void executeDataAnalysis() {
         findInSet();
         locateMinMaxInSet();
         analyzeDuplicates();
 
-        // зберігаємо до файлу відсортовані унікальні значення з LinkedHashSet (без повторів)
-        YearMonth[] sortedSetValues = valueSet.toArray(new YearMonth[0]);
-        Arrays.sort(sortedSetValues);
+        // зберігаємо до файлу відсортовані унікальні значення з LinkedHashSet (без
+        // повторів)
+        YearMonth[] sortedSetValues = valueSet.stream()
+                .sorted()
+                .toArray(YearMonth[]::new);
         DataFileHandler.writeArrayToFile(sortedSetValues, BasicDataOperations.SORTED_FILE_PREFIX + ".set.data");
     }
 
@@ -56,11 +63,10 @@ public class BasicDataOperationsUsingSet {
         String operationName = "пошук елемента '" + valueToSearch + "' в LinkedHashSet<YearMonth>";
         long timeStart = System.nanoTime();
 
-        // LinkedHashSet не перебирає елементи. contains() обчислює hashCode() шуканої дати,
-        // за ним одразу визначає «кошик» (bucket) внутрішньої хеш-таблиці і через equals()
-        // порівнює лише ті кілька елементів, що потрапили в цей кошик.
         // У середньому це O(1) незалежно від кількості елементів.
-        boolean elementExists = this.valueSet.contains(valueToSearch);
+        // anyMatch() перебирає елементи потоку до першого збігу.
+        boolean elementExists = valueSet.stream()
+                .anyMatch(value -> value.equals(valueToSearch));
 
         PerformanceTracker.displayOperationTime(timeStart, operationName);
 
@@ -82,20 +88,30 @@ public class BasicDataOperationsUsingSet {
 
         long timeStart = System.nanoTime();
 
-        // LinkedHashSet розкладає елементи за хеш-кодами, а не за порядком дат, тому найменша
+        // LinkedHashSet розкладає елементи за хеш-кодами, а не за порядком дат, тому
+        // найменша
         // і найбільша дати можуть лежати будь-де. Collections.min() і Collections.max()
-        // обходять усю множину ітератором і порівнюють елементи через compareTo(); кожен виклик O(n).
-        YearMonth minValue = Collections.min(valueSet);
-        YearMonth maxValue = Collections.max(valueSet);
+        // обходять усю множину ітератором і порівнюють елементи через compareTo();
+        // кожен виклик O(n).
+        // min() і max() визначають граничні значення потоку.
+        YearMonth minValue = valueSet.stream()
+                .min(YearMonth::compareTo)
+                .orElseThrow();
 
-        PerformanceTracker.displayOperationTime(timeStart, "визначення мiнiмальної i максимальної дати в LinkedHashSet<YearMonth>");
+        YearMonth maxValue = valueSet.stream()
+                .max(YearMonth::compareTo)
+                .orElseThrow();
+
+        PerformanceTracker.displayOperationTime(timeStart,
+                "визначення мiнiмальної i максимальної дати в LinkedHashSet<YearMonth>");
 
         System.out.println("Найменше значення в LinkedHashSet: " + minValue);
         System.out.println("Найбільше значення в LinkedHashSet: " + maxValue);
     }
 
     /**
-     * Порівнює кількість вхідних значень і елементів множини: різниця — це відкинуті повтори.
+     * Порівнює кількість вхідних значень і елементів множини: різниця — це
+     * відкинуті повтори.
      */
     private void analyzeDuplicates() {
         System.out.println("Кiлькiсть вхiдних значень: " + sourceValueCount);

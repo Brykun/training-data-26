@@ -1,12 +1,11 @@
-import java.util.AbstractMap;
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.TreeMap;
+import java.util.stream.Collectors;
+
 
 /**
  * Клас BasicDataOperationsUsingMap реалізує операції з колекціями типу Map для зберігання пар ключ-значення.
@@ -16,7 +15,7 @@ import java.util.TreeMap;
  * <p>Операції, які виконуються для кожного типу Map:</p>
  * <ul>
  *   <li>пошук за ключем;</li>
- *   <li>пошук за значенням (сортування списку пар + binarySearch);</li>
+ *   <li>пошук за значенням через filter() та findFirst();</li>
  *   <li>виведення пар ключ-значення на консоль до і після сортування;</li>
  *   <li>сортування за ключами;</li>
  *   <li>визначення найменшого й найбільшого ключа;</li>
@@ -35,11 +34,6 @@ private static final Rose KEY_TO_ADD =
 private static final String VALUE_TO_SEARCH_AND_DELETE = "Андрій";
 private static final String VALUE_TO_ADD = "Тетяна";
 
-    /**
-     * Компаратор для сортування Map.Entry за значеннями String (іменем садівника).
-     * Використовує природний порядок рядків - String.compareTo().
-     */
-    private static final Comparator<Map.Entry<Rose, String>> GARDENER_COMPARATOR = Map.Entry.comparingByValue();
 
     private HashMap<Rose, String> hashMap;
     private TreeMap<Rose, String> treeMap;
@@ -82,7 +76,7 @@ private static final String VALUE_TO_ADD = "Тетяна";
          * <p>Метод використовується:</p>
          * <ul>
          *   <li>TreeMap - для автоматичного впорядкування ключів;</li>
-         *   <li>Collections.sort() - для сортування списку ключів.</li>
+         *   <li>Map.Entry.comparingByKey() - для сортування пар за ключами.</li>
          * </ul>
          *
          * <p>Метод узгоджений з equals(): compareTo() повертає 0 тоді й лише тоді,
@@ -182,16 +176,15 @@ private static final String VALUE_TO_ADD = "Тетяна";
         System.out.println("\n=== Пари ключ-значення в HashMap ===");
         long timeStart = System.nanoTime();
 
-        for (Map.Entry<Rose, String> entry : hashMap.entrySet()) {
-            System.out.println("  " + entry.getKey() + " -> " + entry.getValue());
-        }
+        hashMap.entrySet().forEach(entry ->
+        System.out.println("  " + entry.getKey() + " -> " + entry.getValue()));
 
         PerformanceTracker.displayOperationTime(timeStart, "виведення пар ключ-значення в HashMap");
     }
 
     /**
      * Сортує HashMap за ключами.
-     * Використовує Collections.sort() з природним порядком Rose (Rose.compareTo())
+     * Використовує Stream API з природним порядком Rose (Rose.compareTo())
      * і перезаписує hashMap новою HashMap, заповненою у відсортованому порядку.
      *
      * <p>Увага: HashMap не зберігає порядок додавання, тому після сортування порядок
@@ -200,18 +193,14 @@ private static final String VALUE_TO_ADD = "Тетяна";
     private void sortHashMap() {
         long timeStart = System.nanoTime();
 
-        // Створюємо список ключів і сортуємо за природним порядком Rose
-        List<Rose> sortedKeys = new ArrayList<>(hashMap.keySet());
-        Collections.sort(sortedKeys);
-
-        // Створюємо нову HashMap і додаємо пари у порядку відсортованих ключів
-        HashMap<Rose, String> sortedHashMap = new HashMap<>();
-        for (Rose key : sortedKeys) {
-            sortedHashMap.put(key, hashMap.get(key));
-        }
-
-        // Перезаписуємо оригінальну hashMap
-        hashMap = sortedHashMap;
+        hashMap = hashMap.entrySet().stream()
+                .sorted(Map.Entry.comparingByKey())
+                .collect(Collectors.toMap(
+                        Map.Entry::getKey,
+                        Map.Entry::getValue,
+                        (e1, e2) -> e1,
+                        HashMap::new
+                ));
 
         PerformanceTracker.displayOperationTime(timeStart, "сортування HashMap за ключами");
     }
@@ -237,29 +226,23 @@ private static final String VALUE_TO_ADD = "Тетяна";
 
     /**
      * Здійснює пошук елемента за значенням в HashMap.
-     * Сортує список Map.Entry за значеннями та використовує бінарний пошук.
+     * Використовує filter() та findFirst() для пошуку за значенням.
      */
     void findByValueInHashMap() {
         long timeStart = System.nanoTime();
+        Optional<Map.Entry<Rose, String>> foundEntry = hashMap.entrySet().stream()
+                .filter(entry -> VALUE_TO_SEARCH_AND_DELETE.equals(entry.getValue()))
+                .findFirst();
 
-        // Створюємо список пар та сортуємо його за значеннями
-        List<Map.Entry<Rose, String>> entries = new ArrayList<>(hashMap.entrySet());
-        Collections.sort(entries, GARDENER_COMPARATOR);
+        PerformanceTracker.displayOperationTime(timeStart, "пошук за значенням в HashMap");
 
-        // Тимчасова пара для пошуку: ключ не потрібен, порівнюється лише значення
-        Map.Entry<Rose, String> searchEntry = new AbstractMap.SimpleEntry<>(null, VALUE_TO_SEARCH_AND_DELETE);
-
-        int position = Collections.binarySearch(entries, searchEntry, GARDENER_COMPARATOR);
-
-        PerformanceTracker.displayOperationTime(timeStart, "бінарний пошук за значенням в HashMap");
-
-        if (position >= 0) {
-            Map.Entry<Rose, String> foundEntry = entries.get(position);
-            System.out.println("Ім’я садівника '" + VALUE_TO_SEARCH_AND_DELETE + "' знайдено. Троянда: " + foundEntry.getKey());
-        } else {
-            System.out.println("Ім’я садівника '" + VALUE_TO_SEARCH_AND_DELETE + "' відсутнє в HashMap.");
+        foundEntry.ifPresentOrElse(
+                entry -> System.out.println("Ім’я садівника '" + VALUE_TO_SEARCH_AND_DELETE
+                        + "' знайдено. Троянда: " + entry.getKey()),
+                () -> System.out.println("Ім’я садівника '" + VALUE_TO_SEARCH_AND_DELETE
+                        + "' відсутнє в HashMap."));
         }
-    }
+
 
     /**
      * Визначає найменший і найбільший ключі в HashMap.
@@ -274,8 +257,13 @@ private static final String VALUE_TO_ADD = "Тетяна";
 
         long timeStart = System.nanoTime();
 
-        Rose minKey = Collections.min(hashMap.keySet());
-        Rose maxKey = Collections.max(hashMap.keySet());
+                Rose minKey = hashMap.keySet().stream()
+                .min(Rose::compareTo)
+                .orElseThrow();
+
+        Rose maxKey = hashMap.keySet().stream()
+                .max(Rose::compareTo)
+                .orElseThrow();
 
         PerformanceTracker.displayOperationTime(timeStart, "визначення найменшого й найбільшого ключа в HashMap");
 
@@ -318,16 +306,12 @@ private static final String VALUE_TO_ADD = "Тетяна";
     void removeByValueFromHashMap() {
         long timeStart = System.nanoTime();
 
-        List<Rose> keysToRemove = new ArrayList<>();
-        for (Map.Entry<Rose, String> entry : hashMap.entrySet()) {
-            if (VALUE_TO_SEARCH_AND_DELETE.equals(entry.getValue())) {
-                keysToRemove.add(entry.getKey());
-            }
-        }
+                List<Rose> keysToRemove = hashMap.entrySet().stream()
+                .filter(entry -> VALUE_TO_SEARCH_AND_DELETE.equals(entry.getValue()))
+                .map(Map.Entry::getKey)
+                .toList();
 
-        for (Rose key : keysToRemove) {
-            hashMap.remove(key);
-        }
+        keysToRemove.forEach(hashMap::remove);
 
         PerformanceTracker.displayOperationTime(timeStart, "видалення за значенням з HashMap");
 
@@ -344,9 +328,8 @@ private static final String VALUE_TO_ADD = "Тетяна";
         System.out.println("\n=== Пари ключ-значення в TreeMap ===");
         long timeStart = System.nanoTime();
 
-        for (Map.Entry<Rose, String> entry : treeMap.entrySet()) {
-            System.out.println("  " + entry.getKey() + " -> " + entry.getValue());
-        }
+       treeMap.entrySet().forEach(entry ->
+        System.out.println("  " + entry.getKey() + " -> " + entry.getValue()));
 
         PerformanceTracker.displayOperationTime(timeStart, "виведення пар ключ-значення в TreeMap");
     }
@@ -372,26 +355,22 @@ private static final String VALUE_TO_ADD = "Тетяна";
 
     /**
      * Здійснює пошук елемента за значенням в TreeMap.
-     * Сортує список Map.Entry за значеннями та використовує бінарний пошук.
+     * Використовує filter() та findFirst() для пошуку за значенням.
      */
     void findByValueInTreeMap() {
         long timeStart = System.nanoTime();
 
-        List<Map.Entry<Rose, String>> entries = new ArrayList<>(treeMap.entrySet());
-        Collections.sort(entries, GARDENER_COMPARATOR);
+                Optional<Map.Entry<Rose, String>> foundEntry = treeMap.entrySet().stream()
+                .filter(entry -> VALUE_TO_SEARCH_AND_DELETE.equals(entry.getValue()))
+                .findFirst();
 
-        Map.Entry<Rose, String> searchEntry = new AbstractMap.SimpleEntry<>(null, VALUE_TO_SEARCH_AND_DELETE);
+        PerformanceTracker.displayOperationTime(timeStart, "пошук за значенням в TreeMap");
 
-        int position = Collections.binarySearch(entries, searchEntry, GARDENER_COMPARATOR);
-
-        PerformanceTracker.displayOperationTime(timeStart, "бінарний пошук за значенням в TreeMap");
-
-        if (position >= 0) {
-            Map.Entry<Rose, String> foundEntry = entries.get(position);
-            System.out.println("Ім’я садівника '" + VALUE_TO_SEARCH_AND_DELETE + "' знайдено. Троянда: " + foundEntry.getKey());
-        } else {
-            System.out.println("Ім’я садівника '" + VALUE_TO_SEARCH_AND_DELETE + "' відсутнє в TreeMap.");
-        }
+        foundEntry.ifPresentOrElse(
+                entry -> System.out.println("Ім’я садівника '" + VALUE_TO_SEARCH_AND_DELETE
+                        + "' знайдено. Троянда: " + entry.getKey()),
+                () -> System.out.println("Ім’я садівника '" + VALUE_TO_SEARCH_AND_DELETE
+                        + "' відсутнє в TreeMap."));
     }
 
     /**
@@ -451,16 +430,12 @@ private static final String VALUE_TO_ADD = "Тетяна";
     void removeByValueFromTreeMap() {
         long timeStart = System.nanoTime();
 
-        List<Rose> keysToRemove = new ArrayList<>();
-        for (Map.Entry<Rose, String> entry : treeMap.entrySet()) {
-            if (VALUE_TO_SEARCH_AND_DELETE.equals(entry.getValue())) {
-                keysToRemove.add(entry.getKey());
-            }
-        }
+                List<Rose> keysToRemove = treeMap.entrySet().stream()
+                .filter(entry -> VALUE_TO_SEARCH_AND_DELETE.equals(entry.getValue()))
+                .map(Map.Entry::getKey)
+                .toList();
 
-        for (Rose key : keysToRemove) {
-            treeMap.remove(key);
-        }
+        keysToRemove.forEach(treeMap::remove);
 
         PerformanceTracker.displayOperationTime(timeStart, "видалення за значенням з TreeMap");
 

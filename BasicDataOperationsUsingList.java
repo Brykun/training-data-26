@@ -3,10 +3,12 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.stream.IntStream;
+import java.util.stream.Collectors;
 
 /**
  * Клас BasicDataOperationsUsingList реалізує операції з колекціями типу ArrayList для даних YearMonth.
- * 
+ *
  * <p>Методи класу:</p>
  * <ul>
  *   <li>{@link #executeDataOperations()} - Виконує комплекс операцій з даними.</li>
@@ -27,7 +29,7 @@ public class BasicDataOperationsUsingList {
 
     /**
      * Конструктор, який iнiцiалiзує об'єкт з готовими даними.
-     * 
+     *
      * @param valueToSearch Значення для пошуку
      * @param valueArray Масив YearMonth
      */
@@ -36,11 +38,11 @@ public class BasicDataOperationsUsingList {
         this.valueArray = valueArray.clone();
         this.valueList = new ArrayList<>(Arrays.asList(valueArray));
     }
-    
+
     /**
      * Виконує комплексні операції з структурами даних.
-     * 
-     * Метод завантажує масив і список об'єктів YearMonth, 
+     *
+     * Метод завантажує масив і список об'єктів YearMonth,
      * здійснює сортування та пошукові операції.
      */
     public void executeDataOperations(int year) {
@@ -49,11 +51,11 @@ public class BasicDataOperationsUsingList {
         analyzeCondition(valueList, listSorted, year);
         findInList();
         locateMinMaxInList();
-        
+
         sortList();
         System.out.println("List: після сортування");
         analyzeCondition(valueList, listSorted, year);
-        
+
         findInList();
         locateMinMaxInList();
 
@@ -66,7 +68,7 @@ public class BasicDataOperationsUsingList {
         performArraySorting();
         System.out.println("Масив: після сортування");
         analyzeCondition(valueArray, arraySorted, year);
-        
+
         findInArray();
         locateMinMaxInArray();
 
@@ -81,7 +83,9 @@ public class BasicDataOperationsUsingList {
     void performArraySorting() {
         long timeStart = System.nanoTime();
 
-        Arrays.sort(valueArray);
+        valueArray = Arrays.stream(valueArray)
+        .sorted()
+        .toArray(YearMonth[]::new);
         arraySorted = true;
 
         PerformanceTracker.displayOperationTime(timeStart, "сортування масиву YearMonth[]");
@@ -98,14 +102,12 @@ public class BasicDataOperationsUsingList {
         int position = -1;
         if (arraySorted) {
             position = Arrays.binarySearch(valueArray, valueToSearch);
-        } else {
-            for (int i = 0; i < valueArray.length; i++) {
-                if (valueArray[i].compareTo(valueToSearch) == 0) {
-                    position = i;
-                    break;
-                }
-            }
-        }
+      } else {
+    position = IntStream.range(0, valueArray.length)
+            .filter(i -> valueArray[i].compareTo(valueToSearch) == 0)
+            .findFirst()
+            .orElse(-1);
+}
 
         PerformanceTracker.displayOperationTime(timeStart, operationName);
 
@@ -135,16 +137,15 @@ public class BasicDataOperationsUsingList {
         if (arraySorted) {
             // у відсортованому масиві граничні значення лежать на його кінцях
             maxValue = valueArray[valueArray.length - 1];
-        } else {
-            for (YearMonth currentValue : valueArray) {
-                if (currentValue.compareTo(minValue) < 0) {
-                    minValue = currentValue;
-                }
-                if (currentValue.compareTo(maxValue) > 0) {
-                    maxValue = currentValue;
-                }
-            }
-        }
+       } else {
+    minValue = Arrays.stream(valueArray)
+            .min(YearMonth::compareTo)
+            .orElseThrow();
+
+    maxValue = Arrays.stream(valueArray)
+            .max(YearMonth::compareTo)
+            .orElseThrow();
+}
 
         PerformanceTracker.displayOperationTime(timeStart, operationName);
 
@@ -163,16 +164,15 @@ public class BasicDataOperationsUsingList {
         int position = -1;
         if (listSorted) {
             position = Collections.binarySearch(valueList, valueToSearch);
-        } else {
-            int index = 0;
-            for (YearMonth value : valueList) {
-                if (value.compareTo(valueToSearch) == 0) {
-                    position = index;
-                    break;
-                }
-                index++;
-            }
-        }
+       } else {
+    long elementsBeforeMatch = valueList.stream()
+            .takeWhile(value -> value.compareTo(valueToSearch) != 0)
+            .count();
+
+    position = elementsBeforeMatch < valueList.size()
+            ? (int) elementsBeforeMatch : -1;
+}
+
 
         PerformanceTracker.displayOperationTime(timeStart, operationName);
 
@@ -204,8 +204,13 @@ public class BasicDataOperationsUsingList {
             minValue = valueList.get(0);
             maxValue = valueList.get(valueList.size() - 1);
         } else {
-            minValue = Collections.min(valueList);
-            maxValue = Collections.max(valueList);
+           minValue = valueList.stream()
+        .min(YearMonth::compareTo)
+        .orElseThrow();
+
+maxValue = valueList.stream()
+        .max(YearMonth::compareTo)
+        .orElseThrow();
         }
 
         PerformanceTracker.displayOperationTime(timeStart, operationName);
@@ -221,7 +226,9 @@ public class BasicDataOperationsUsingList {
     void sortList() {
         long timeStart = System.nanoTime();
 
-        Collections.sort(valueList);
+        valueList = valueList.stream()
+        .sorted()
+        .collect(Collectors.toCollection(ArrayList::new));
         listSorted = true;
 
         PerformanceTracker.displayOperationTime(timeStart, "сортування ArrayList<YearMonth>");
@@ -237,30 +244,20 @@ public class BasicDataOperationsUsingList {
         // назву операції будуємо до заміру, щоб склеювання рядка не потрапило у вимір
         String operationName = "вибірка даних: масив YearMonth[], " + phase + ", умова: " + conditionDescription;
         long timeStart = System.nanoTime();
-        YearMonth[] matches = new YearMonth[values.length];
-        int count = 0;
-        int inspected = 0;
-        if (!sorted) {
-            // Невпорядковані дані: перевіряємо кожне входження.
-            for (YearMonth value : values) {
-                inspected++;
-                if (value.getYear() == year) matches[count++] = value;
-            }
-        } else {
-            // Після сортування припиняємо обхід, коли рік перевищує заданий.
-            for (int i = 0; i < values.length; i++) {
-                YearMonth value = values[i];
-                inspected++;
-                if (value.getYear() > year) break;
-                if (value.getYear() == year) matches[count++] = value;
-            }
-        }
+              YearMonth[] matches = sorted
+                ? Arrays.stream(values)
+                        .dropWhile(value -> value.getYear() < year)
+                        .takeWhile(value -> value.getYear() == year)
+                        .toArray(YearMonth[]::new)
+                : Arrays.stream(values)
+                        .filter(value -> value.getYear() == year)
+                        .toArray(YearMonth[]::new);
+
         PerformanceTracker.displayOperationTime(timeStart, operationName);
-        // Друк результатів не входить у виміряний час пошуку.
-        System.out.println("Переглянуто елементів: " + inspected);
-        for (int i = 0; i < count; i++) System.out.println(matches[i]);
-        System.out.println("У масиві знайдено " + count + " входжень (повтори враховано). Умова: " + conditionDescription + ".");
-        return count;
+
+        Arrays.stream(matches).forEach(System.out::println);
+        System.out.println("У масиві знайдено " + matches.length + " входжень (повтори враховано). Умова: " + conditionDescription + ".");
+        return matches.length;
     }
 
     /** вибірка даних; sorted=true лише для даних, упорядкованих за зростанням. */
@@ -272,31 +269,20 @@ public class BasicDataOperationsUsingList {
         // назву операції будуємо до заміру, щоб склеювання рядка не потрапило у вимір
         String operationName = "вибірка даних: ArrayList<YearMonth>, " + phase + ", умова: " + conditionDescription;
         long timeStart = System.nanoTime();
-        YearMonth[] matches = new YearMonth[values.size()];
-        int count = 0;
-        int inspected = 0;
-        if (!sorted) {
-            // Невпорядковані дані: перевіряємо кожне входження.
-            for (YearMonth value : values) {
-                inspected++;
-                if (value.getYear() == year) matches[count++] = value;
-            }
-        } else {
-            // Після сортування обходимо список від початку до межі року.
-            java.util.ListIterator<YearMonth> cursor = values.listIterator();
-            while (cursor.hasNext()) {
-                YearMonth value = cursor.next();
-                inspected++;
-                if (value.getYear() > year) break;
-                if (value.getYear() == year) matches[count++] = value;
-            }
-        }
+                List<YearMonth> matches = sorted
+                ? values.stream()
+                        .dropWhile(value -> value.getYear() < year)
+                        .takeWhile(value -> value.getYear() == year)
+                        .toList()
+                : values.stream()
+                        .filter(value -> value.getYear() == year)
+                        .toList();
+
         PerformanceTracker.displayOperationTime(timeStart, operationName);
-        // Друк результатів не входить у виміряний час пошуку.
-        System.out.println("Переглянуто елементів: " + inspected);
-        for (int i = 0; i < count; i++) System.out.println(matches[i]);
-        System.out.println("У List знайдено " + count + " входжень (повтори враховано). Умова: " + conditionDescription + ".");
-        return count;
+
+        matches.forEach(System.out::println);
+        System.out.println("У List знайдено " + matches.size() + " входжень (повтори враховано). Умова: " + conditionDescription + ".");
+        return matches.size();
     }
     // END CONDITION
 }
